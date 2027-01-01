@@ -1,18 +1,16 @@
-from typing import Optional, List
-from fastapi import FastAPI, Depends, HTTPException, Query
+from typing import Optional
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
 import models
 from database import engine, get_db
 
-# Tengeneza tables kwenye database
 models.Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Tanzania Leaders API", version="1.0.0")
+app = FastAPI(title="Tanzania Leaders API", version="1.1.0")
 
-# Ruhusu frontend ya tanzanialeaders.co.tz kuwasiliana na API
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -28,6 +26,17 @@ app.add_middleware(
 
 
 # ---- Pydantic Schemas ----
+class UserCreate(BaseModel):
+    institution_code: str = "TRA"
+    full_name: str
+    email: EmailStr
+    employee_id: str
+    role: models.RoleLevel = models.RoleLevel.STAFF
+    department_id: Optional[int] = None
+    region: Optional[str] = None
+    district: Optional[str] = None
+
+
 class BroadcastCreate(BaseModel):
     sender_id: int
     title: str
@@ -47,7 +56,6 @@ def health_check():
 
 @app.post("/seed/tra")
 def seed_tra_demo(db: Session = Depends(get_db)):
-    """Inajaza mfano wa taasisi ya TRA, idara zake, na watumiaji wa majaribio."""
     tra = db.query(models.Institution).filter_by(code="TRA").first()
     if tra:
         return {"message": "TRA tayari ipo kwenye database."}
@@ -122,6 +130,14 @@ def seed_tra_demo(db: Session = Depends(get_db)):
     return {"message": "TRA na watumiaji wa majaribio wameingizwa kikamilifu."}
 
 
+@app.get("/departments")
+def list_departments(institution_code: str = "TRA", db: Session = Depends(get_db)):
+    inst = db.query(models.Institution).filter_by(code=institution_code.upper()).first()
+    if not inst:
+        return []
+    return db.query(models.Department).filter_by(institution_id=inst.id).all()
+
+
 @app.get("/users")
 def list_users(
     institution_code: Optional[str] = None,
@@ -144,13 +160,47 @@ def list_users(
     return query.all()
 
 
+@app.post("/users")
+def create_user(payload: UserCreate, db: Session = Depends(get_db)):
+    inst = db.query(models.Institution).filter_by(code=payload.institution_code.upper()).first()
+    if not inst:
+        raise HTTPException(status_code=404, detail="Taasisi haijapatikana. Endesha /seed/tra kwanza.")
+
+    existing_email = db.query(models.User).filter_by(email=payload.email).first()
+    if existing_email:
+        raise HTTPException(status_code=400, detail="Barua pepe hii tayari imesajiliwa.")
+
+    existing_emp = db.query(models.User).filter_by(employee_id=payload.employee_id).first()
+    if existing_emp:
+        raise HTTPException(status_code=400, detail="Namba hii ya ajira tayari ipo.")
+
+    if payload.department_id is not None:
+        dept = db.query(models.Department).filter_by(id=payload.department_id, institution_id=inst.id).first()
+        if not dept:
+            raise HTTPException(status_code=404, detail="Idara iliyochaguliwa haipo kwenye taasisi hii.")
+
+    user = models.User(
+        full_name=payload.full_name,
+        email=payload.email,
+        employee_id=payload.employee_id,
+        role=payload.role,
+        department_id=payload.department_id,
+        region=payload.region,
+        district=payload.district,
+        institution_id=inst.id,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 @app.post("/broadcasts")
 def create_broadcast(payload: BroadcastCreate, db: Session = Depends(get_db)):
     sender = db.query(models.User).filter_by(id=payload.sender_id).first()
     if not sender:
         raise HTTPException(status_code=404, detail="Mtumaji hajapatikana.")
 
-    # Hapa tunaweka sheria ya kiutawala: Kamishna wa Idara hawezi kutuma kwa idara isiyo yake
     target_dept = payload.target_department_id
     if sender.role == models.RoleLevel.COMMISSIONER and sender.department_id:
         if target_dept and target_dept != sender.department_id:
@@ -173,43 +223,6 @@ def create_broadcast(payload: BroadcastCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(broadcast)
 
-    # Hesabu ni watu wangapi watafikiwa na huu ujumbe/live
     recipients_query = db.query(models.User).filter_by(institution_id=sender.institution_id)
     if broadcast.target_role:
-        recipients_query = recipients_query.filter(models.User.role == broadcast.target_role)
-    if broadcast.target_department_id:
-        recipients_query = recipients_query.filter(models.User.department_id == broadcast.target_department_id)
-    if broadcast.target_region:
-        recipients_query = recipients_query.filter(models.User.region == broadcast.target_region)
-
-    return {
-        "broadcast_id": broadcast.id,
-        "title": broadcast.title,
-        "target_recipients_count": recipients_query.count(),
-        "is_live": broadcast.is_live,
-    }
-
-
-@app.get("/feed/{user_id}")
-def get_user_feed(user_id: int, db: Session = Depends(get_db)):
-    """Inaonyesha matangazo na vikao vya live VINAVYOMHUSU huyu mtumiaji pekee."""
-    user = db.query(models.User).filter_by(id=user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Mtumiaji hajapatikana.")
-
-    all_inst_broadcasts = (
-        db.query(models.Broadcast)
-        .filter_by(institution_id=user.institution_id)
-        .order_by(models.Broadcast.created_at.desc())
-        .all()
-    )
-
-    visible = []
-    for b in all_inst_broadcasts:
-        role_ok = (b.target_role is None) or (b.target_role == user.role)
-        dept_ok = (b.target_department_id is None) or (b.target_department_id == user.department_id)
-        region_ok = (b.target_region is None) or (b.target_region == user.region)
-        if role_ok and dept_ok and region_ok:
-            visible.append(b)
-
-    return visible
+        recipients_query
