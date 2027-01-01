@@ -10,7 +10,7 @@ from database import engine, get_db
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Tanzania Leaders API", version="1.1.0")
-
+ 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
