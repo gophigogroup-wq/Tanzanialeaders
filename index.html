@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tanzania Leaders — Dashibodi ya Mawasiliano</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #0f3d5e;
+      --primary-hover: #092940;
+      --accent: #198754;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px; }
+    header {
+      max-width: 1100px; margin: 0 auto 20px auto; background: var(--primary);
+      color: #fff; padding: 18px 24px; border-radius: 10px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    header h1 { font-size: 1.35rem; }
+    header p { font-size: 0.85rem; opacity: 0.9; }
+    .container { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 820px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .card h2 { font-size: 1.05rem; margin-bottom: 14px; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; margin-top: 10px; color: var(--text); }
+    select, input, textarea, button {
+      width: 100%; padding: 9px 11px; border-radius: 7px; border: 1px solid var(--border); font-size: 0.92rem;
+    }
+    textarea { min-height: 75px; resize: vertical; }
+    button {
+      margin-top: 14px; background: var(--primary); color: #fff; font-weight: 600;
+      border: none; cursor: pointer; transition: background 0.2s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.live-btn { background: #b91c1c; }
+    button.live-btn:hover { background: #991b1b; }
+    .status-box {
+      margin-top: 12px; padding: 10px 12px; border-radius: 7px;
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 0.88rem; display: none;
+    }
+    .error-box {
+      margin-top: 12px; padding: 10px 12px; border-radius: 7px;
+      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 0.88rem; display: none;
+    }
+    .feed-item {
+      border: 1px solid var(--border); border-left: 4px solid var(--primary);
+      border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #fafbfd;
+    }
+    .feed-item.live { border-left-color: #dc2626; background: #fff5f5; }
+    .badge {
+      display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 8px;
+      border-radius: 999px; background: #e0f2fe; color: #0369a1; margin-right: 6px; margin-bottom: 6px;
+    }
+    .badge.live { background: #fee2e2; color: #b91c1c; }
+    .meta { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Tanzania Leaders (tanzanialeaders.co.tz)</h1>
+      <p>Mfumo wa Mawasiliano ya Kiutawala na Matangazo ya Moja kwa Moja — Awamu ya Majajaribio: TRA</p>
+    </div>
+    <div>
+      <span id="apiBadge" class="badge" style="background:#dcfce7;color:#166534;">API: tanzanialeaders.onrender.com</span>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Upande wa Kushoto: Kutuma Ujumbe / Kuanzisha Live -->
+    <div class="card">
+      <h2>1. Tuma Ujumbe au Anzisha Kikao cha Live</h2>
+
+      <label for="senderSelect">Chagua Kiongozi Anayetuma (Sender)</label>
+      <select id="senderSelect"></select>
+
+      <label for="categoryPreset">Chagua Kategoria ya Walengwa</label>
+      <select id="categoryPreset" onchange="applyCategoryPreset()">
+        <option value="ALL">Wafanyakazi Wote (Taasisi Nzima)</option>
+        <option value="COMMISSIONER">Makamishna Pekee</option>
+        <option value="REGIONAL_MANAGER">Mameneja wa Mikoa Pekee</option>
+        <option value="DISTRICT_MANAGER">Mameneja wa Wilaya Pekee</option>
+        <option value="DRD_ALL">Idara ya Kodi za Ndani (DRD) — Wote</option>
+        <option value="DRD_REGIONAL">Idara ya Kodi za Ndani (DRD) — Mameneja wa Mikoa</option>
+        <option value="REGION_KIGOMA">Mkoa Maalum: Kigoma</option>
+      </select>
+
+      <label for="broadcastType">Aina ya Mawasiliano</label>
+      <select id="broadcastType" onchange="toggleLiveInput()">
+        <option value="MESSAGE">Ujumbe Maalum / Memo</option>
+        <option value="LIVE_VIDEO">Kikao cha Moja kwa Moja (Live Video)</option>
+      </select>
+
+      <div id="liveRoomBox" style="display:none;">
+        <label for="liveRoomUrl">Link ya Chumba cha Live (mfano: LiveKit / Agora / WebRTC URL)</label>
+        <input id="liveRoomUrl" type="text" placeholder="https://meet.tanzanialeaders.co.tz/tra-live-01" />
+      </div>
+
+      <label for="titleInput">Kichwa cha Ujumbe / Kikao</label>
+      <input id="titleInput" type="text" placeholder="Mfano: Maelekezo ya Mwezi kwa Mameneja wa Mikoa" />
+
+      <label for="bodyInput">Maelezo / Ujumbe</label>
+      <textarea id="bodyInput" placeholder="Andika ujumbe au ajenda ya kikao hapa..."></textarea>
+
+      <button id="sendBtn" onclick="sendBroadcast()">Tuma Sasa</button>
+
+      <div id="sendSuccess" class="status-box"></div>
+      <div id="sendError" class="error-box"></div>
+    </div>
+
+    <!-- Upande wa Kulia: Mtazamo wa Mpokeaji (Feed) -->
+    <div class="card">
+      <h2>2. Pokea Ujumbe / Vikao vya Live (Mtazamo wa Mtumiaji)</h2>
+
+      <label for="viewerSelect">Angalia Mfumo Ukiwa Kama Mtumiaji Yupi?</label>
+      <select id="viewerSelect" onchange="loadFeed()"></select>
+
+      <button onclick="loadFeed()" style="background:#334155;margin-top:10px;">Sasisha Ujumbe (Refresh Feed)</button>
+
+      <div id="feedError" class="error-box"></div>
+      <div id="feedContainer" style="margin-top:14px;">
+        <p style="color:var(--muted);font-size:0.9rem;">Inapakia ujumbe...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "https://tanzanialeaders.onrender.com";
+    let usersCache = [];
+
+    async function init() {
+      try {
+        const res = await fetch(`${API_BASE}/users?institution_code=TRA`);
+        usersCache = await res.json();
+
+        const senderSel = document.getElementById("senderSelect");
+        const viewerSel = document.getElementById("viewerSelect");
+        senderSel.innerHTML = "";
+        viewerSel.innerHTML = "";
+
+        usersCache.forEach(u => {
+          const label = `${u.full_name} (${u.role}${u.region ? " - " + u.region : ""})`;
+          senderSel.add(new Option(label, u.id));
+          viewerSel.add(new Option(label, u.id));
+        });
+
+        if (usersCache.length > 0) {
+          viewerSel.value = usersCache[usersCache.length - 1].id;
+          loadFeed();
+        }
+      } catch (err) {
+        showError("feedError", "Imeshindwa kupakia watumiaji kutoka API. Hakikisha /seed/tra imeshafanyika.");
+      }
+    }
+
+    function toggleLiveInput() {
+      const type = document.getElementById("broadcastType").value;
+      document.getElementById("liveRoomBox").style.display = type === "LIVE_VIDEO" ? "block" : "none";
+      const btn = document.getElementById("sendBtn");
+      if (type === "LIVE_VIDEO") {
+        btn.textContent = "Anzisha Live Sasa (Go Live)";
+        btn.classList.add("live-btn");
+      } else {
+        btn.textContent = "Tuma Ujumbe Sasa";
+        btn.classList.remove("live-btn");
+      }
+    }
+
+    function getTargetPayloadFromPreset() {
+      const preset = document.getElementById("categoryPreset").value;
+      const drdDept = usersCache.find(u => u.department_id !== null)?.department_id || 1;
+
+      switch (preset) {
+        case "COMMISSIONER":
+          return { target_role: "COMMISSIONER", target_department_id: null, target_region: null };
+        case "REGIONAL_MANAGER":
+          return { target_role: "REGIONAL_MANAGER", target_department_id: null, target_region: null };
+        case "DISTRICT_MANAGER":
+          return { target_role: "DISTRICT_MANAGER", target_department_id: null, target_region: null };
+        case "DRD_ALL":
+          return { target_role: null, target_department_id: drdDept, target_region: null };
+        case "DRD_REGIONAL":
+          return { target_role: "REGIONAL_MANAGER", target_department_id: drdDept, target_region: null };
+        case "REGION_KIGOMA":
+          return { target_role: null, target_department_id: null, target_region: "Kigoma" };
+        default:
+          return { target_role: null, target_department_id: null, target_region: null };
+      }
+    }
+
+    async function sendBroadcast() {
+      hideMessages();
+      const senderId = Number(document.getElementById("senderSelect").value);
+      const broadcastType = document.getElementById("broadcastType").value;
+      const title = document.getElementById("titleInput").value.trim();
+      const body = document.getElementById("bodyInput").value.trim();
+      const liveRoomUrl = document.getElementById("liveRoomUrl").value.trim();
+
+      if (!title) {
+        return showError("sendError", "Tafadhali weka kichwa cha ujumbe au kikao.");
+      }
+
+      const payload = {
+        sender_id: senderId,
+        title,
+        body,
+        broadcast_type: broadcastType,
+        live_room_url: broadcastType === "LIVE_VIDEO" ? (liveRoomUrl || "https://meet.tanzanialeaders.co.tz/room-live") : null,
+        ...getTargetPayloadFromPreset()
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/broadcasts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return showError("sendError", data.detail || "Imeshindwa kutuma.");
+        }
+
+        const box = document.getElementById("sendSuccess");
+        box.style.display = "block";
+        box.innerHTML = `<strong>Imetumwa kikamilifu!</strong> Kichwa: "${data.title}" | Walengwa waliofikika: <strong>${data.target_recipients_count}</strong>.`;
+        document.getElementById("titleInput").value = "";
+        document.getElementById("bodyInput").value = "";
+        loadFeed();
+      } catch (err) {
+        showError("sendError", "Hitilafu ya mtandao wakati wa kutuma.");
+      }
+    }
+
+    async function loadFeed() {
+      const viewerId = document.getElementById("viewerSelect").value;
+      if (!viewerId) return;
+      const container = document.getElementById("feedContainer");
+
+      try {
+        const res = await fetch(`${API_BASE}/feed/${viewerId}`);
+        const items = await res.json();
+
+        if (!items.length) {
+          container.innerHTML = `<p style="color:var(--muted);font-size:0.9rem;">Hakuna ujumbe au kikao kipya kwa kategoria ya mtumiaji huyu kwa sasa.</p>`;
+          return;
+        }
+
+        container.innerHTML = items.map(item => `
+          <div class="feed-item ${item.is_live ? "live" : ""}">
+            <span class="badge ${item.is_live ? "live" : ""}">${item.is_live ? "LIVE VIDEO" : "UJUMBE"}</span>
+            ${item.target_role ? `<span class="badge">Cheo: ${item.target_role}</span>` : `<span class="badge">Kundi pana</span>`}
+            ${item.target_region ? `<span class="badge">Mkoa: ${item.target_region}</span>` : ""}
+            <h3 style="font-size:0.98rem;margin-bottom:4px;">${item.title}</h3>
+            <p style="font-size:0.88rem;color:#334155;">${item.body || ""}</p>
+            ${item.live_room_url ? `<p style="margin-top:8px;"><a href="${item.live_room_url}" target="_blank" style="color:#b91c1c;font-weight:700;">Ingia Kwenye Kikao cha Live →</a></p>` : ""}
+            <div class="meta">Muda (UTC): ${new Date(item.created_at).toLocaleString()}</div>
+          </div>
+        `).join("");
+      } catch (err) {
+        showError("feedError", "Imeshindwa kupakia feed.");
+      }
+    }
+
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function hideMessages() {
+      document.getElementById("sendSuccess").style.display = "none";
+      document.getElementById("sendError").style.display = "none";
+      document.getElementById("feedError").style.display = "none";
+    }
+
+    init();
+  </script>
+</body>
+</html>
